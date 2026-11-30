@@ -167,7 +167,11 @@ elif page == "Players":
 # ---------------- Phases ----------------
 elif page == "Phases":
     st.title("Scoring by phase")
-    ...
+    pp = ph.groupby(["season", "phase"])[["runs", "balls"]].sum().reset_index()
+    pp["runs_per_over"] = pp["runs"] / pp["balls"] * 6
+    st.plotly_chart(px.line(pp, x="season", y="runs_per_over", color="phase", markers=True,
+                            category_orders={"phase": PHASE_ORDER},
+                            title="Run rate by phase and season"))
     st.caption("Run rate is runs per six deliveries, including wides and no-balls, "
                "so it is a close approximation of the official figure.")
 
