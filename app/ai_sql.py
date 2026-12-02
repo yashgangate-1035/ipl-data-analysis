@@ -93,7 +93,23 @@ def ask_llm(client, system, content, max_tokens, retries=2):
                 raise                          # anything else: show the real error
     raise last_error
 
+from datetime import date
 
+DAILY_LIMIT = 200
+
+
+@st.cache_resource
+def usage_counter():
+    return {"day": date.today(), "count": 0}
+
+
+def within_daily_limit():
+    c = usage_counter()
+    if c["day"] != date.today():
+        c["day"], c["count"] = date.today(), 0
+    return c["count"] < DAILY_LIMIT
+
+    
 def render():
     st.title("🤖 Ask the data")
     st.caption("Type a question. An LLM writes a read-only SQL query against the "
@@ -125,12 +141,16 @@ def render():
     if len(question) > 300:
         st.error("Please keep the question under 300 characters.")
         return
+    if not within_daily_limit():
+            st.info("The daily AI question limit has been reached. Please try again tomorrow.")
+            return
 
     client = genai.Client(api_key=api_key)
     try:
         with st.spinner("Writing SQL..."):
             raw = ask_llm(client, SYSTEM, question, 600)
             st.session_state["n_questions"] += 1
+            usage_counter()["count"] += 1
         if raw.strip().upper().startswith("UNANSWERABLE"):
             st.info("I can't answer that from the season-level tables. Try a different question.")
             return
